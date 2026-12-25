@@ -51,7 +51,7 @@ async function fetchApiPosts({ signal, setBusy, setError, setPosts }) {
 function App() {
   const [posts, setPosts] = useState(initialPosts);
   const [currentUser, setCurrentUser] = useState({
-    name: "Thư Ngân",
+    name: "Thu Ngân",
     bio: "Lớp Ứng dụng Web",
   });
   const [showForm, setShowForm] = useState(false);
