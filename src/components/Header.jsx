@@ -1,4 +1,4 @@
-function Header({ searchText, onSearchChange, totalPosts }) {
+function Header({ searchText, onSearchChange, totalPosts, currentUser }) {
   return (
     <header className="header">
       <div className="header-inner">
@@ -11,6 +11,9 @@ function Header({ searchText, onSearchChange, totalPosts }) {
         </div>
 
         <div className="header-search">
+          <span className="header-search-icon" aria-hidden="true">
+            🔍
+          </span>
           <input
             type="text"
             className="header-search-input"
@@ -22,6 +25,16 @@ function Header({ searchText, onSearchChange, totalPosts }) {
 
         <div className="header-right">
           <span className="header-count-pill">{totalPosts} bài viết</span>
+          {currentUser ? (
+            <div className="header-user-chip" title="Tài khoản đang đăng nhập">
+              <span className="header-user-avatar">
+                {currentUser.name.charAt(0).toUpperCase()}
+              </span>
+              <span className="header-user-name">{currentUser.name}</span>
+            </div>
+          ) : (
+            <span className="header-guest-chip">Khách</span>
+          )}
         </div>
       </div>
     </header>

@@ -1,7 +1,70 @@
+import postReactImg from "../assets/post-react.jpg";
+import postUiuxImg from "../assets/post-uiux.jpg";
+
 export const initialPosts = [
-  { id: 1, author: "Nguyễn Minh Anh", time: "08:30", content: "Hôm nay bắt đầu học React!", likes: 4 },
-  { id: 2, author: "Trần Quốc Bảo", time: "09:15", content: "Mình vừa tạo Component đầu tiên.", likes: 7 },
-  { id: 3, author: "Lê Hoài Nam", time: "10:00", content: "Props giúp tái sử dụng giao diện.", likes: 2 },
-  { id: 4, author: "Phạm Thu Hà", time: "11:20", content: "State thay đổi, giao diện cập nhật.", likes: 9 },
-  { id: 5, author: "Võ Gia Huy", time: "13:45", content: "Cùng xây dựng Letters Social Mini!", likes: 3 }
+  {
+    id: 1,
+    author: "Nguyễn Minh Anh",
+    topic: "React",
+    time: "08:30",
+    content: "Sáng nay ngồi ôn React sớm, pha ly cà phê là tỉnh táo làm bài liền.",
+    image: postReactImg,
+    likes: 4,
+    liked: false,
+    saved: false,
+    comments: [
+      {
+        id: 101,
+        author: "Trần Quốc Bảo",
+        content: "Góc học nhìn chill vậy bạn!",
+        time: "08:42",
+      },
+    ],
+  },
+  {
+    id: 2,
+    author: "Trần Quốc Bảo",
+    topic: "React",
+    time: "09:15",
+    content:
+      "Mình vừa tách thử các component Header, NewsFeed với PostCard ra riêng, lúc đầu hơi rối vụ truyền props nhưng quen rồi thấy code gọn hơn hẳn nhiều.",
+    likes: 7,
+    liked: false,
+    saved: false,
+    comments: [],
+  },
+  {
+    id: 3,
+    author: "Lê Hoài Nam",
+    topic: "JavaScript",
+    time: "10:00",
+    content: "Props giúp tái sử dụng giao diện.",
+    likes: 2,
+    liked: false,
+    saved: false,
+    comments: [],
+  },
+  {
+    id: 4,
+    author: "Phạm Thu Hà",
+    topic: "JavaScript",
+    time: "11:20",
+    content: "State thay đổi, giao diện cập nhật.",
+    likes: 9,
+    liked: false,
+    saved: false,
+    comments: [],
+  },
+  {
+    id: 5,
+    author: "Võ Gia Huy",
+    topic: "UI/UX",
+    time: "13:45",
+    content: "Vẽ nháp layout ra giấy trước rồi mới lên CSS cho đỡ rối.",
+    image: postUiuxImg,
+    likes: 5,
+    liked: false,
+    saved: false,
+    comments: [],
+  },
 ];

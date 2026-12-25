@@ -11,8 +11,8 @@ function sanitizeText(rawText) {
     .trim(); // Xóa khoảng trắng dư ở đầu và cuối
 }
 
-function CreatePostForm({ onAddPost }) {
-  const [author, setAuthor] = useState("");
+function CreatePostForm({ onAddPost, defaultAuthor, sending = false }) {
+  const [author, setAuthor] = useState(defaultAuthor || "");
   const [topic, setTopic] = useState("React");
   const [visibility, setVisibility] = useState("public");
   const [content, setContent] = useState("");
@@ -81,8 +81,9 @@ function CreatePostForm({ onAddPost }) {
     return nextErrors;
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+    if (sending) return;
 
     // Bước 1: Khử trùng dữ liệu trước khi kiểm tra
     const cleanAuthor = sanitizeText(author);
@@ -95,8 +96,8 @@ function CreatePostForm({ onAddPost }) {
       return;
     }
 
-    // Bước 3: Truyền dữ liệu hợp lệ lên component cha (App)
-    onAddPost({
+    // Bước 3: Truyền dữ liệu hợp lệ lên component cha (App) và chờ API phản hồi
+    const isSuccess = await onAddPost({
       author: cleanAuthor,
       topic,
       visibility,
@@ -104,8 +105,13 @@ function CreatePostForm({ onAddPost }) {
       image,
     });
 
-    // Bước 4: Đặt lại form về trạng thái ban đầu
-    setAuthor("");
+    // Giữ nguyên nội dung Form nếu gửi POST thất bại
+    if (isSuccess === false) {
+      return;
+    }
+
+    // Bước 4: Chỉ đặt lại form về trạng thái ban đầu khi gửi thành công
+    setAuthor(defaultAuthor || "");
     setTopic("React");
     setVisibility("public");
     setContent("");
@@ -129,7 +135,7 @@ function CreatePostForm({ onAddPost }) {
         <div className="composer-avatar">{composerLetter}</div>
         <div>
           <h2>Tạo bài viết mới</h2>
-          <p className="post-form-subtitle">Chia sẻ trạng thái hoặc hình ảnh với lớp</p>
+          <p className="post-form-subtitle">Hôm nay bạn có gì muốn chia sẻ?</p>
         </div>
       </div>
 
@@ -162,6 +168,7 @@ function CreatePostForm({ onAddPost }) {
               <option value="React">React</option>
               <option value="JavaScript">JavaScript</option>
               <option value="UI/UX">UI/UX</option>
+              <option value="Công nghệ">Công nghệ</option>
               <option value="Chia sẻ học tập">Chia sẻ học tập</option>
             </select>
           </div>
@@ -231,8 +238,8 @@ function CreatePostForm({ onAddPost }) {
             {imageName && <span className="upload-file-name">{imageName}</span>}
           </div>
 
-          <button type="submit" className="submit-btn">
-            Đăng bài
+          <button type="submit" className="submit-btn" disabled={sending}>
+            {sending ? "Đang gửi..." : "Đăng bài"}
           </button>
         </div>
       </form>

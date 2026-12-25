@@ -1,31 +1,44 @@
 import { useEffect } from "react";
 import PostCard from "./PostCard";
 
-function NewsFeed({ posts, onLike, onAddComment, onRepost }) {
+function NewsFeed({
+  posts,
+  topPostId,
+  currentUserName,
+  onLike,
+  onAddComment,
+  onRepost,
+  onToggleSave,
+  onDelete,
+}) {
   console.log("Render NewsFeed");
   useEffect(() => {
     console.log("NewsFeed: effect setup");
     return () => console.log("NewsFeed: effect cleanup");
   }, []);
 
+  if (posts.length === 0) {
+    return (
+      <p className="empty-feed">Chưa có bài viết nào. Hãy đăng bài đầu tiên!</p>
+    );
+  }
+
   return (
     <section className="feed">
       <h2>Bảng tin ({posts.length} bài viết)</h2>
-      {posts.length === 0 ? (
-        <div className="empty-feed-card">
-          <p>Không tìm thấy bài viết nào phù hợp.</p>
-        </div>
-      ) : (
-        posts.map((post) => (
-          <PostCard
-            key={post.id}
-            post={post}
-            onLike={onLike}
-            onAddComment={onAddComment}
-            onRepost={onRepost}
-          />
-        ))
-      )}
+      {posts.map((post) => (
+        <PostCard
+          key={post.id}
+          post={post}
+          isFeatured={post.id === topPostId}
+          currentUserName={currentUserName}
+          onLike={onLike}
+          onAddComment={onAddComment}
+          onRepost={onRepost}
+          onToggleSave={onToggleSave}
+          onDelete={onDelete}
+        />
+      ))}
     </section>
   );
 }

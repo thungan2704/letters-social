@@ -8,14 +8,27 @@ function getAvatarColor(name) {
   return AVATAR_COLORS[code % AVATAR_COLORS.length];
 }
 
-function PostCard({ post, onLike, onAddComment, onRepost }) {
+function PostCard({
+  post,
+  isFeatured,
+  currentUserName,
+  onLike,
+  onAddComment,
+  onRepost,
+  onToggleSave,
+  onDelete,
+}) {
   console.log("Render PostCard:", post.id);
 
-  const [showComments, setShowComments] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [showComments, setShowComments] = useState(
+    (post.comments || []).length > 0
+  );
   const [commentAuthor, setCommentAuthor] = useState("");
   const [commentText, setCommentText] = useState("");
   const [commentError, setCommentError] = useState("");
 
+  const isLongPost = post.content.length > 120;
   const comments = post.comments || [];
   const isPrivate = post.visibility === "private";
   const avatarLetter = post.author
@@ -25,7 +38,7 @@ function PostCard({ post, onLike, onAddComment, onRepost }) {
   function handleCommentSubmit(e) {
     e.preventDefault();
     const cleanText = commentText.trim();
-    const cleanAuthor = commentAuthor.trim() || "Bạn";
+    const cleanAuthor = commentAuthor.trim() || currentUserName || "Bạn";
 
     if (!cleanText) {
       setCommentError("Vui lòng nhập nội dung bình luận.");
@@ -46,12 +59,13 @@ function PostCard({ post, onLike, onAddComment, onRepost }) {
   }
 
   return (
-    <article className="post-card">
+    <article className={isFeatured ? "post-card featured" : "post-card"}>
       {post.repostedBy && (
         <div className="repost-banner">
           🔁 <strong>{post.repostedBy}</strong> đã đăng lại
         </div>
       )}
+
       <div className="post-meta">
         <div className="post-author-info">
           <div
@@ -64,6 +78,9 @@ function PostCard({ post, onLike, onAddComment, onRepost }) {
             <div className="post-author-line">
               <strong>{post.author}</strong>
               {post.topic && <span className="topic-badge">{post.topic}</span>}
+              {isFeatured && (
+                <span className="featured-badge">🔥 Nổi bật</span>
+              )}
             </div>
             <span className="post-time">
               {post.time} ·{" "}
@@ -73,9 +90,31 @@ function PostCard({ post, onLike, onAddComment, onRepost }) {
             </span>
           </div>
         </div>
+
+        <button
+          type="button"
+          className="delete-post-btn"
+          title="Xóa bài viết"
+          onClick={() => onDelete(post.id)}
+        >
+          ✕
+        </button>
       </div>
 
-      <p className="post-content">{post.content}</p>
+      <p className="post-content">
+        {expanded || !isLongPost
+          ? post.content
+          : post.content.slice(0, 120) + "..."}
+      </p>
+      {isLongPost && (
+        <button
+          type="button"
+          className="read-more-btn"
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? "Thu gọn" : "Xem thêm"}
+        </button>
+      )}
 
       {post.image && (
         <div className="post-image-wrap">
@@ -91,17 +130,17 @@ function PostCard({ post, onLike, onAddComment, onRepost }) {
         <div className="post-action-buttons">
           <button
             type="button"
-            className={post.isLiked ? "like-btn liked" : "like-btn"}
+            className={post.liked ? "like-btn liked" : "like-btn"}
             onClick={() => onLike(post.id)}
           >
-            {post.isLiked ? "♥ Đã thích" : "♡ Thích"}
+            {post.liked ? "♥ Đã thích" : "♡ Thích"} ({post.likes})
           </button>
           <button
             type="button"
             className="comment-toggle-btn"
             onClick={() => setShowComments((prev) => !prev)}
           >
-            Bình luận ({comments.length})
+            💬 Bình luận ({comments.length})
           </button>
           <button
             type="button"
@@ -110,8 +149,14 @@ function PostCard({ post, onLike, onAddComment, onRepost }) {
           >
             🔁 Đăng lại ({post.reposts || 0})
           </button>
+          <button
+            type="button"
+            className={post.saved ? "save-btn saved" : "save-btn"}
+            onClick={() => onToggleSave(post.id)}
+          >
+            {post.saved ? "🔖 Đã lưu" : "🔖 Lưu"}
+          </button>
         </div>
-        <span className="like-count">{post.likes} lượt thích</span>
       </div>
 
       {showComments && (
@@ -141,7 +186,7 @@ function PostCard({ post, onLike, onAddComment, onRepost }) {
             <input
               type="text"
               className="comment-author-input"
-              placeholder="Tên (mặc định: Bạn)"
+              placeholder={`Tên (mặc định: ${currentUserName || "Bạn"})`}
               value={commentAuthor}
               onChange={(e) => setCommentAuthor(e.target.value)}
             />
