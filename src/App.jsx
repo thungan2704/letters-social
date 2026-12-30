@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Header from "./components/Header";
 import CreatePostForm from "./components/CreatePostForm";
 import NewsFeed from "./components/NewsFeed";
 import AccountCard from "./components/AccountCard";
 import Footer from "./components/Footer";
+import MapView from "./components/MapView";
+import UserAvatar from "./components/UserAvatar";
+import "./App.css";
 import { initialPosts } from "./data/posts";
-import { getPosts, sendPost } from "./services/postService";
+import { DEFAULT_ADDRESS, DEFAULT_LOCATION } from "./data/location";
 
 const TOPICS = [
   "Tất cả",
@@ -15,37 +18,69 @@ const TOPICS = [
   "Công nghệ",
   "Chia sẻ học tập",
 ];
-const AVATAR_COLORS = ["#2563eb", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444"];
+const MAX_ACTIVE_MEMBERS = 4;
 
-function getAvatarColor(name) {
-  if (!name) return AVATAR_COLORS[0];
-  const code = name.trim().charCodeAt(0);
-  return AVATAR_COLORS[code % AVATAR_COLORS.length];
-}
+function summarizePosts(posts, currentUser, limit = MAX_ACTIVE_MEMBERS) {
+  const countsByAuthor = new Map();
+  const topicCounts = new Map();
+  let topPost = null;
+  let totalLikes = 0;
+  let totalComments = 0;
+  let totalSaved = 0;
 
-function mergeUniquePosts(currentPosts, incomingPosts) {
-  const existingIds = new Set(currentPosts.map((post) => post.id));
-  const uniqueIncoming = incomingPosts.filter(
-    (post) => !existingIds.has(post.id)
-  );
-  return [...currentPosts, ...uniqueIncoming];
-}
-
-async function fetchApiPosts({ signal, setBusy, setError, setPosts }) {
-  try {
-    setBusy(true);
-    setError("");
-    const apiPosts = await getPosts(signal);
-    setPosts((current) => mergeUniquePosts(current, apiPosts));
-  } catch (err) {
-    if (err.name !== "AbortError") {
-      setError(err.message);
+  for (const post of posts) {
+    if (!topPost || post.likes > topPost.likes) {
+      topPost = post;
     }
-  } finally {
-    if (!signal.aborted) {
-      setBusy(false);
+    totalLikes += post.likes;
+    totalComments += post.comments ? post.comments.length : 0;
+    if (post.saved) totalSaved += 1;
+
+    if (post.topic) {
+      topicCounts.set(post.topic, (topicCounts.get(post.topic) || 0) + 1);
+    }
+
+    const displayName = post.author?.trim();
+    if (!displayName) continue;
+    const key = displayName.toLowerCase();
+    const existing = countsByAuthor.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      countsByAuthor.set(key, { name: displayName, count: 1 });
     }
   }
+
+  const currentName = currentUser?.name?.trim();
+  const currentKey = currentName ? currentName.toLowerCase() : "";
+  const myEntry = currentKey ? countsByAuthor.get(currentKey) : null;
+  const myPostCount = myEntry ? myEntry.count : 0;
+
+  const activeMembers = [];
+  if (currentName) {
+    activeMembers.push({
+      name: currentName,
+      count: myPostCount,
+      isCurrentUser: true,
+    });
+  }
+
+  for (const [key, member] of countsByAuthor.entries()) {
+    if (activeMembers.length >= limit) break;
+    if (key !== currentKey) {
+      activeMembers.push({ ...member, isCurrentUser: false });
+    }
+  }
+
+  return {
+    topPost,
+    totalLikes,
+    totalComments,
+    totalSaved,
+    myPostCount,
+    topicCounts,
+    activeMembers,
+  };
 }
 
 function App() {
@@ -56,93 +91,47 @@ function App() {
   });
   const [showForm, setShowForm] = useState(false);
   const [showFeed, setShowFeed] = useState(true);
+  const [showMap, setShowMap] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState(null);
+  const [postLocation, setPostLocation] = useState(null);
   const [selectedTopic, setSelectedTopic] = useState("Tất cả");
   const [likedOnly, setLikedOnly] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [sortBy, setSortBy] = useState("newest");
   const [searchText, setSearchText] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reloading, setReloading] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState("");
-  const reloadControllerRef = useRef(null);
 
   console.log("Render App");
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchApiPosts({
-      signal: controller.signal,
-      setBusy: setLoading,
-      setError,
-      setPosts,
+  function handleAddPost(newPostData) {
+    const now = new Date();
+    const formattedTime = now.toLocaleTimeString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
     });
-    return () => controller.abort();
-  }, []);
 
-  useEffect(() => {
-    return () => {
-      if (reloadControllerRef.current) {
-        reloadControllerRef.current.abort();
-      }
+    const localPost = {
+      id: `local-${Date.now()}`,
+      author: newPostData.author,
+      topic: newPostData.topic,
+      visibility: newPostData.visibility || "public",
+      time: formattedTime,
+      content: newPostData.content,
+      image: newPostData.image || "",
+      ...(newPostData.location ? { location: newPostData.location } : {}),
+      likes: 0,
+      liked: false,
+      saved: false,
+      reposts: 0,
+      comments: [],
     };
-  }, []);
 
-  async function handleReloadPosts() {
-    if (loading || reloading) return;
-    const controller = new AbortController();
-    reloadControllerRef.current = controller;
-    await fetchApiPosts({
-      signal: controller.signal,
-      setBusy: setReloading,
-      setError,
-      setPosts,
-    });
-    if (reloadControllerRef.current === controller) {
-      reloadControllerRef.current = null;
-    }
-  }
-
-  async function handleAddPost(newPostData) {
-    try {
-      setSending(true);
-      setSendError("");
-      await sendPost(newPostData);
-
-      const now = new Date();
-      const formattedTime = now.toLocaleTimeString("vi-VN", {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-
-      const localPost = {
-        id: `local-${Date.now()}`,
-        author: newPostData.author,
-        topic: newPostData.topic,
-        visibility: newPostData.visibility || "public",
-        time: formattedTime,
-        content: newPostData.content,
-        image: newPostData.image || "",
-        likes: 0,
-        liked: false,
-        saved: false,
-        reposts: 0,
-        comments: [],
-      };
-
-      // Thêm bài viết mới lên đầu danh sách theo nguyên tắc bất biến
-      setPosts((current) => [localPost, ...current]);
-      setShowForm(false);
-      setShowFeed(true);
-      handleResetFilters();
-      return true;
-    } catch (err) {
-      setSendError(err.message);
-      return false;
-    } finally {
-      setSending(false);
-    }
+    // Thêm bài viết mới lên đầu danh sách theo nguyên tắc bất biến
+    setPosts((current) => [localPost, ...current]);
+    setPostLocation(null);
+    setShowForm(false);
+    setShowFeed(true);
+    handleResetFilters();
+    return true;
   }
 
   function handleLike(id) {
@@ -212,6 +201,7 @@ function App() {
       time: formattedTime,
       content: targetPost.content,
       image: targetPost.image || "",
+      ...(targetPost.location ? { location: targetPost.location } : {}),
       likes: 0,
       liked: false,
       saved: false,
@@ -237,6 +227,35 @@ function App() {
     setSavedOnly(false);
     setSortBy("newest");
     setSearchText("");
+  }
+
+  function handleMapLocationChange(nextLoc) {
+    if (!nextLoc) return;
+    setSelectedLocation({
+      lng: nextLoc.lng,
+      lat: nextLoc.lat,
+      address: nextLoc.address || "",
+      loadingAddress: Boolean(nextLoc.loadingAddress),
+    });
+  }
+
+  function handlePinDefaultLocation() {
+    setSelectedLocation({
+      lng: DEFAULT_LOCATION[0],
+      lat: DEFAULT_LOCATION[1],
+      address: DEFAULT_ADDRESS,
+      loadingAddress: false,
+    });
+  }
+
+  function handleUseSelectedLocation() {
+    if (!selectedLocation || selectedLocation.loadingAddress) return;
+    setPostLocation({
+      lng: selectedLocation.lng,
+      lat: selectedLocation.lat,
+      address: selectedLocation.address ? selectedLocation.address.trim() : "",
+    });
+    setShowForm(true);
   }
 
   useEffect(() => {
@@ -270,38 +289,16 @@ function App() {
     sortBy !== "newest" ||
     searchText.trim() !== "";
 
-  // Tìm bài viết nhiều lượt thích nhất để highlight
-  const topPost =
-    posts.length > 0
-      ? posts.reduce((best, post) => (post.likes > best.likes ? post : best), posts[0])
-      : null;
-
-  // Tính các chỉ số thống kê cho khung bên trái
-  const totalLikes = posts.reduce((sum, post) => sum + post.likes, 0);
-  const totalComments = posts.reduce(
-    (sum, post) => sum + (post.comments ? post.comments.length : 0),
-    0
-  );
-  const totalSaved = posts.filter((post) => post.saved).length;
-  const apiPostCount = posts.filter((post) =>
-    String(post.id).startsWith("api-")
-  ).length;
-  const localPostCount = posts.length - apiPostCount;
-  const myPostCount = currentUser
-    ? posts.filter(
-        (post) =>
-          post.author.toLowerCase() === currentUser.name.toLowerCase()
-      ).length
-    : 0;
-
-  // Lấy danh sách thành viên hoạt động không trùng tên
-  const activeMembers = [];
-  posts.forEach((post) => {
-    if (!activeMembers.some((member) => member.name === post.author)) {
-      const count = posts.filter((p) => p.author === post.author).length;
-      activeMembers.push({ name: post.author, count });
-    }
-  });
+  // Tổng hợp thống kê, bài nổi bật, chủ đề và tối đa 4 thành viên trong một lần duyệt
+  const {
+    topPost,
+    totalLikes,
+    totalComments,
+    totalSaved,
+    myPostCount,
+    topicCounts,
+    activeMembers,
+  } = summarizePosts(posts, currentUser, MAX_ACTIVE_MEMBERS);
 
   return (
     <>
@@ -328,9 +325,7 @@ function App() {
             <ul className="topic-list">
               {TOPICS.map((topic) => {
                 const count =
-                  topic === "Tất cả"
-                    ? posts.length
-                    : posts.filter((p) => p.topic === topic).length;
+                  topic === "Tất cả" ? posts.length : topicCounts.get(topic) || 0;
                 return (
                   <li key={topic}>
                     <button
@@ -380,34 +375,23 @@ function App() {
             <button
               type="button"
               className={showForm ? "toggle-form-btn active" : "toggle-form-btn"}
-              onClick={() => {
-                setShowForm((v) => !v);
-                setSendError("");
-              }}
+              onClick={() => setShowForm((v) => !v)}
             >
               {showForm ? "Đóng biểu mẫu" : "Tạo bài viết"}
             </button>
           </div>
 
           {showForm && (
-            <div className="form-feedback-stack">
-              {sending && (
-                <p className="api-status api-loading" role="status">
-                  Đang gửi bài viết...
-                </p>
-              )}
-              {sendError && (
-                <p className="api-status api-error" role="alert">
-                  {sendError}
-                </p>
-              )}
-              <CreatePostForm
-                key={currentUser ? currentUser.name : "guest"}
-                defaultAuthor={currentUser ? currentUser.name : ""}
-                onAddPost={handleAddPost}
-                sending={sending}
-              />
-            </div>
+            <CreatePostForm
+              key={currentUser ? currentUser.name : "guest"}
+              defaultAuthor={currentUser ? currentUser.name : ""}
+              postLocation={postLocation}
+              onClearLocation={() => setPostLocation(null)}
+              onChangeLocationAddress={(address) =>
+                setPostLocation((prev) => (prev ? { ...prev, address } : prev))
+              }
+              onAddPost={handleAddPost}
+            />
           )}
 
           <div className="filter-bar-card">
@@ -473,20 +457,6 @@ function App() {
                 <span className="filter-counter">
                   Đang hiển thị {displayedPosts.length}/{posts.length} bài viết
                 </span>
-                {(localPostCount > 0 || apiPostCount > 0) && (
-                  <div className="post-source-summary">
-                    {localPostCount > 0 && (
-                      <span className="source-badge source-local">
-                        Bài cục bộ: {localPostCount}
-                      </span>
-                    )}
-                    {apiPostCount > 0 && (
-                      <span className="source-badge source-api">
-                        Bài từ API: {apiPostCount}
-                      </span>
-                    )}
-                  </div>
-                )}
               </div>
               <div className="filter-bar-actions">
                 {hasActiveFilter && (
@@ -500,37 +470,95 @@ function App() {
                 )}
                 <button
                   type="button"
-                  className="reload-api-btn"
-                  onClick={handleReloadPosts}
-                  disabled={loading || reloading}
-                >
-                  {reloading ? "Đang tải lại..." : "Tải lại từ API"}
-                </button>
-                <button
-                  type="button"
                   className="toggle-feed-btn"
                   onClick={() => setShowFeed((prev) => !prev)}
                 >
                   {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
                 </button>
+                <button
+                  type="button"
+                  className={showMap ? "toggle-map-btn active" : "toggle-map-btn"}
+                  onClick={() => {
+                    setShowMap((v) => {
+                      if (v) setSelectedLocation(null);
+                      return !v;
+                    });
+                  }}
+                >
+                  {showMap ? "Ẩn bản đồ" : "Hiện bản đồ"}
+                </button>
               </div>
             </div>
           </div>
 
-          {loading && (
-            <p className="api-status api-loading" role="status">
-              Đang tải bài viết từ API...
-            </p>
-          )}
-          {reloading && !loading && (
-            <p className="api-status api-loading" role="status">
-              Đang tải lại bài viết từ API...
-            </p>
-          )}
-          {error && (
-            <p className="api-status api-error" role="alert">
-              {error}. Đang dùng dữ liệu mẫu.
-            </p>
+          {showMap && (
+            <section className="map-panel">
+              <h2>Bản đồ cộng đồng Letters Social</h2>
+              <MapView onLocationChange={handleMapLocationChange} />
+              {selectedLocation ? (
+                <div className="map-selection-panel">
+                  <div className="map-selection-bar">
+                    <p className="map-coords-text">
+                      📍{" "}
+                      {selectedLocation.loadingAddress
+                        ? "Đang xác định địa chỉ chi tiết..."
+                        : selectedLocation.address ||
+                          `${selectedLocation.lat.toFixed(5)}, ${selectedLocation.lng.toFixed(5)}`}
+                    </p>
+                    <div className="map-selection-actions">
+                      <button
+                        type="button"
+                        className="use-location-btn"
+                        disabled={selectedLocation.loadingAddress}
+                        onClick={handleUseSelectedLocation}
+                      >
+                        Sử dụng vị trí này cho bài đăng
+                      </button>
+                      <button
+                        type="button"
+                        className="quick-location-btn"
+                        onClick={handlePinDefaultLocation}
+                      >
+                        📍 Ghim 12 Trịnh Đình Thảo
+                      </button>
+                      {postLocation &&
+                        postLocation.lat === selectedLocation.lat &&
+                        postLocation.lng === selectedLocation.lng && (
+                          <span className="map-attached-badge">
+                            ✓ Đã gắn vào bài đăng
+                          </span>
+                        )}
+                    </div>
+                  </div>
+                  {!selectedLocation.loadingAddress && (
+                    <input
+                      type="text"
+                      className="location-address-input"
+                      placeholder="Bổ sung hoặc sửa địa chỉ cụ thể (số nhà, hẻm, tên quán...)"
+                      value={selectedLocation.address}
+                      onChange={(e) =>
+                        setSelectedLocation((prev) =>
+                          prev ? { ...prev, address: e.target.value } : prev
+                        )
+                      }
+                    />
+                  )}
+                </div>
+              ) : (
+                <div className="location-picker-footer">
+                  <p className="map-hint-text">
+                    Nhấn vào bản đồ hoặc tìm địa điểm để chọn vị trí.
+                  </p>
+                  <button
+                    type="button"
+                    className="quick-location-btn"
+                    onClick={handlePinDefaultLocation}
+                  >
+                    📍 Ghim 12 Trịnh Đình Thảo
+                  </button>
+                </div>
+              )}
+            </section>
           )}
 
           {showFeed && (
@@ -567,16 +595,16 @@ function App() {
           <div className="sidebar-card">
             <h3>Thành viên hoạt động</h3>
             <ul className="member-list">
-              {activeMembers.slice(0, 6).map((member) => (
+              {activeMembers.map((member) => (
                 <li key={member.name} className="member-item">
-                  <div
-                    className="member-avatar"
-                    style={{ backgroundColor: getAvatarColor(member.name) }}
-                  >
-                    {member.name.charAt(0).toUpperCase()}
-                  </div>
+                  <UserAvatar name={member.name} className="member-avatar" />
                   <div className="member-info">
-                    <strong>{member.name}</strong>
+                    <div className="member-name-row">
+                      <strong>{member.name}</strong>
+                      {member.isCurrentUser && (
+                        <span className="member-you-tag">Bạn</span>
+                      )}
+                    </div>
                     <span>{member.count} bài viết</span>
                   </div>
                   <span className="online-dot" title="Đang hoạt động" />

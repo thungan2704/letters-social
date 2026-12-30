@@ -1,4 +1,5 @@
 import { useState } from "react";
+import UserAvatar from "./UserAvatar";
 
 function AccountCard({
   currentUser,
@@ -85,9 +86,7 @@ function AccountCard({
   return (
     <div className="sidebar-card account-card">
       <div className="account-profile-top">
-        <div className="account-avatar">
-          {currentUser.name.charAt(0).toUpperCase()}
-        </div>
+        <UserAvatar name={currentUser.name} className="account-avatar" />
         <div className="account-profile-info">
           <strong>{currentUser.name}</strong>
           <span>{currentUser.bio}</span>

@@ -1,12 +1,5 @@
 import { useState } from "react";
-
-const AVATAR_COLORS = ["#2563eb", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444"];
-
-function getAvatarColor(name) {
-  if (!name) return AVATAR_COLORS[0];
-  const code = name.trim().charCodeAt(0);
-  return AVATAR_COLORS[code % AVATAR_COLORS.length];
-}
+import UserAvatar from "./UserAvatar";
 
 function PostCard({
   post,
@@ -31,9 +24,6 @@ function PostCard({
   const isLongPost = post.content.length > 120;
   const comments = post.comments || [];
   const isPrivate = post.visibility === "private";
-  const avatarLetter = post.author
-    ? post.author.trim().charAt(0).toUpperCase()
-    : "?";
 
   function handleCommentSubmit(e) {
     e.preventDefault();
@@ -68,12 +58,7 @@ function PostCard({
 
       <div className="post-meta">
         <div className="post-author-info">
-          <div
-            className="post-avatar"
-            style={{ backgroundColor: getAvatarColor(post.author) }}
-          >
-            {avatarLetter}
-          </div>
+          <UserAvatar name={post.author} className="post-avatar" />
           <div>
             <div className="post-author-line">
               <strong>{post.author}</strong>
@@ -126,6 +111,35 @@ function PostCard({
         </div>
       )}
 
+      {post.location && (
+        <p
+          className="post-location"
+          title={
+            typeof post.location.lat === "number" &&
+            typeof post.location.lng === "number"
+              ? `${post.location.lat.toFixed(5)}, ${post.location.lng.toFixed(5)}`
+              : undefined
+          }
+        >
+          📍{" "}
+          {post.location.address ? (
+            <span>{post.location.address}</span>
+          ) : (
+            <span>
+              Vị trí đã ghim
+              {typeof post.location.lat === "number" &&
+                typeof post.location.lng === "number" && (
+                  <span className="post-location-coords">
+                    {" "}
+                    ({post.location.lat.toFixed(5)},{" "}
+                    {post.location.lng.toFixed(5)})
+                  </span>
+                )}
+            </span>
+          )}
+        </p>
+      )}
+
       <div className="post-actions">
         <div className="post-action-buttons">
           <button
@@ -167,9 +181,10 @@ function PostCard({
             <div className="comment-list">
               {comments.map((comment) => (
                 <div key={comment.id} className="comment-item">
-                  <div className="comment-avatar">
-                    {comment.author.charAt(0).toUpperCase()}
-                  </div>
+                  <UserAvatar
+                    name={comment.author}
+                    className="comment-avatar"
+                  />
                   <div className="comment-bubble">
                     <div className="comment-header">
                       <strong>{comment.author}</strong>

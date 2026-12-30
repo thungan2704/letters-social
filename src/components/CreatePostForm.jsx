@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import UserAvatar from "./UserAvatar";
 
 const MAX_CONTENT_LENGTH = 250;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -11,7 +12,13 @@ function sanitizeText(rawText) {
     .trim(); // Xóa khoảng trắng dư ở đầu và cuối
 }
 
-function CreatePostForm({ onAddPost, defaultAuthor, sending = false }) {
+function CreatePostForm({
+  onAddPost,
+  defaultAuthor,
+  postLocation = null,
+  onClearLocation,
+  onChangeLocationAddress,
+}) {
   const [author, setAuthor] = useState(defaultAuthor || "");
   const [topic, setTopic] = useState("React");
   const [visibility, setVisibility] = useState("public");
@@ -81,9 +88,8 @@ function CreatePostForm({ onAddPost, defaultAuthor, sending = false }) {
     return nextErrors;
   }
 
-  async function handleSubmit(e) {
+  function handleSubmit(e) {
     e.preventDefault();
-    if (sending) return;
 
     // Bước 1: Khử trùng dữ liệu trước khi kiểm tra
     const cleanAuthor = sanitizeText(author);
@@ -96,21 +102,28 @@ function CreatePostForm({ onAddPost, defaultAuthor, sending = false }) {
       return;
     }
 
-    // Bước 3: Truyền dữ liệu hợp lệ lên component cha (App) và chờ API phản hồi
-    const isSuccess = await onAddPost({
+    const cleanLocation = postLocation
+      ? {
+          ...postLocation,
+          address: postLocation.address ? postLocation.address.trim() : "",
+        }
+      : null;
+
+    // Bước 3: Truyền dữ liệu hợp lệ lên component cha (App)
+    const isSuccess = onAddPost({
       author: cleanAuthor,
       topic,
       visibility,
       content: cleanContent,
       image,
+      location: cleanLocation,
     });
 
-    // Giữ nguyên nội dung Form nếu gửi POST thất bại
     if (isSuccess === false) {
       return;
     }
 
-    // Bước 4: Chỉ đặt lại form về trạng thái ban đầu khi gửi thành công
+    // Bước 4: Đặt lại form về trạng thái ban đầu khi gửi thành công
     setAuthor(defaultAuthor || "");
     setTopic("React");
     setVisibility("public");
@@ -125,14 +138,13 @@ function CreatePostForm({ onAddPost, defaultAuthor, sending = false }) {
     alert("Đăng bài viết thành công!");
   }
 
-  const composerLetter = author.trim()
-    ? author.trim().charAt(0).toUpperCase()
-    : "B";
-
   return (
     <section className="post-form-card">
       <div className="post-form-header">
-        <div className="composer-avatar">{composerLetter}</div>
+        <UserAvatar
+          name={author.trim() || "Bạn"}
+          className="composer-avatar"
+        />
         <div>
           <h2>Tạo bài viết mới</h2>
           <p className="post-form-subtitle">Hôm nay bạn có gì muốn chia sẻ?</p>
@@ -222,6 +234,32 @@ function CreatePostForm({ onAddPost, defaultAuthor, sending = false }) {
           {errors.image && <small className="error-text">{errors.image}</small>}
         </div>
 
+        {postLocation && (
+          <div className="attached-location-box">
+            <div className="attached-location-banner">
+              <span>
+                📍 Vị trí đính kèm:{" "}
+                {postLocation.address ||
+                  `${postLocation.lat.toFixed(5)}, ${postLocation.lng.toFixed(5)}`}
+              </span>
+              <button
+                type="button"
+                className="clear-location-btn"
+                onClick={onClearLocation}
+              >
+                Bỏ vị trí
+              </button>
+            </div>
+            <input
+              type="text"
+              className="location-address-input"
+              placeholder="Bổ sung hoặc sửa địa chỉ cụ thể (số nhà, hẻm, tên quán...)"
+              value={postLocation.address || ""}
+              onChange={(e) => onChangeLocationAddress?.(e.target.value)}
+            />
+          </div>
+        )}
+
         <div className="form-footer">
           <div className="upload-bar">
             <label htmlFor="post-image" className="upload-btn">
@@ -238,8 +276,8 @@ function CreatePostForm({ onAddPost, defaultAuthor, sending = false }) {
             {imageName && <span className="upload-file-name">{imageName}</span>}
           </div>
 
-          <button type="submit" className="submit-btn" disabled={sending}>
-            {sending ? "Đang gửi..." : "Đăng bài"}
+          <button type="submit" className="submit-btn">
+            Đăng bài
           </button>
         </div>
       </form>
